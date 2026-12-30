@@ -1,0 +1,25 @@
+{
+  "name": "telegram-formatting",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Telegram Serverless bot and Mini App for composing Bot API 10.5 rich channel posts.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "test": "node --import ./tests/register.mjs --test tests/*.test.js",
+    "deploy": "npm run build && npx tgcloud push",
+    "push": "npx tgcloud push",
+    "status": "npx tgcloud status"
+  },
+  "devDependencies": {
+    "@tgcloud/cli": "^0.3.0",
+    "vite": "^7.1.7"
+  },
+  "author": "Ishant"
+}

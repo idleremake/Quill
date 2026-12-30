@@ -1,0 +1,6 @@
+{
+  "$schema": "./node_modules/@tgcloud/cli/schema/tgcloud.json",
+  // Mini App build output is deployed with the bot and served at
+  // https://app<app_id>.tgcloud.ai/. Build with `npm run build` before push.
+  "static": { "source": "dist", "spa": true }
+}
