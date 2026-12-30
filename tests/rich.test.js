@@ -65,6 +65,44 @@ describe('rich builders and HTML fallback', () => {
     assert.equal(html.params.reply_markup.inline_keyboard[0][0].callback_data, 'help');
   });
 
+  it('does not duplicate in-text link buttons as reply_markup on rich sends', async () => {
+    const content = [
+      paragraph('Channel update'),
+      buttons([urlButton('Read more', 'https://telegram.org', { style: 'primary' })]),
+    ];
+    await sendRich(111, content);
+    const richSend = callsOf('sendRichMessage')[0];
+    assert.equal(richSend.params.reply_markup, undefined);
+    assert.match(JSON.stringify(richSend.params.rich_message), /Read more/);
+    assert.match(JSON.stringify(richSend.params.rich_message), /https:\/\/telegram.org/);
+  });
+
+  it('keeps HTML fallback buttons that have no in-text equivalent', async () => {
+    faults.rich = true;
+    await sendRich(111, [
+      paragraph('Channel update'),
+      buttons([urlButton('Read more', 'https://telegram.org', { style: 'primary' })]),
+    ]);
+    const html = callsOf('sendMessage')[0];
+    assert.equal(html.params.text.includes('Read more'), false);
+    assert.equal(html.params.reply_markup.inline_keyboard[0][0].text, 'Read more');
+    assert.equal(html.params.reply_markup.inline_keyboard[0][0].url, 'https://telegram.org');
+  });
+
+  it('drops HTML fallback keyboard buttons whose link or label is already in the text', () => {
+    const content = [
+      paragraph(['See ', { type: 'url', text: 'Read more', url: 'https://telegram.org' }]),
+      buttons([
+        urlButton('Read more', 'https://telegram.org', { style: 'primary' }),
+        urlButton('Docs', 'https://example.com'),
+      ]),
+    ];
+    const markup = extractInlineKeyboard(content, { againstText: blocksToHtml(content) });
+    assert.equal(markup.inline_keyboard.length, 1);
+    assert.equal(markup.inline_keyboard[0].length, 1);
+    assert.equal(markup.inline_keyboard[0][0].text, 'Docs');
+  });
+
   it('edits groups with custom emoji through HTML tg-emoji and DMs with rich_message', async () => {
     const content = [paragraph([richEmoji('bell'), ' Ping'])];
     await editMessageInPlace(-1001, 5, content);

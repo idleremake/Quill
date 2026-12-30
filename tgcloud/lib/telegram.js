@@ -6,7 +6,6 @@
 import { api, BotApiError } from 'sdk';
 import {
   blocksToHtml,
-  extractInlineKeyboard,
   hasCustomEmoji,
   normalizeRich,
   withExtractedMarkup,
@@ -55,16 +54,18 @@ export async function sendHtml(chatId, text, extra = {}) {
 
 export async function sendRich(chatId, blocks, extra = {}) {
   const rich_message = normalizeRich(blocks);
-  const payloadExtra = withExtractedMarkup(blocks, extra);
   try {
+    // Rich messages already render buttons blocks in the text. Attaching the
+    // same buttons as reply_markup would show each link twice.
     return await api.sendRichMessage({
       chat_id: chatId,
       rich_message,
-      ...payloadExtra,
+      ...extra,
     });
   } catch (error) {
     if (!isBotApiError(error)) throw error;
-    return sendHtml(chatId, blocksToHtml(blocks) || ' ', payloadExtra);
+    const html = blocksToHtml(blocks) || ' ';
+    return sendHtml(chatId, html, withExtractedMarkup(blocks, extra, html));
   }
 }
 
@@ -82,10 +83,8 @@ function htmlEditText(content) {
   return blocksToHtml(content);
 }
 
-function mergeEditMarkup(content, extra) {
-  if (extra.reply_markup) return extra;
-  const markup = extractInlineKeyboard(content);
-  return markup ? { ...extra, reply_markup: markup } : extra;
+function htmlEditMarkup(content, extra) {
+  return withExtractedMarkup(content, extra, htmlEditText(content));
 }
 
 async function editAsHtml(ids, content, extra) {
@@ -112,7 +111,7 @@ async function editAsRichOrHtml(ids, content, extra) {
   } catch (error) {
     if (isNotModified(error)) return null;
     if (!isBotApiError(error)) throw error;
-    return editAsHtml(ids, content, extra);
+    return editAsHtml(ids, content, htmlEditMarkup(content, extra));
   }
 }
 
@@ -122,12 +121,11 @@ async function editAsRichOrHtml(ids, content, extra) {
  * Private DMs keep `rich_message`.
  */
 export async function editMessageInPlace(chatId, messageId, content, extra = {}) {
-  const payloadExtra = mergeEditMarkup(content, extra);
   const ids = { chat_id: chatId, message_id: messageId };
   if (needsGroupEmojiWorkaround(chatId, content)) {
-    return editAsHtml(ids, content, payloadExtra);
+    return editAsHtml(ids, content, htmlEditMarkup(content, extra));
   }
-  return editAsRichOrHtml(ids, content, payloadExtra);
+  return editAsRichOrHtml(ids, content, extra);
 }
 
 function memberCanPost(member) {
