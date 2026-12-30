@@ -76,7 +76,14 @@ async function demoCall(name, input = {}) {
     return { ok: true, messageId: 42, link: 'https://t.me/demochannel/42', title: 'Demo Channel', stars: 0 };
   }
   if (name === 'premium') {
-    return { ok: true, invoiceUrl: 'https://t.me/invoice/premium', stars: 100 };
+    if (input.action === 'subscribe') {
+      return { ok: true, invoiceUrl: 'https://t.me/invoice/premium', stars: 100 };
+    }
+    return {
+      user: demoState.user,
+      premiumPriceStars: 100,
+      canSubscribe: true,
+    };
   }
   throw new Error(`Unknown demo endpoint ${name}`);
 }
@@ -105,11 +112,35 @@ export function openInvoice(url) {
   });
 }
 
-export function bootTelegramChrome() {
+export function resolveColorScheme() {
+  const forced = new URLSearchParams(window.location.search).get('theme');
+  if (forced === 'dark' || forced === 'light') return forced;
   const app = telegramApp();
-  if (!app) return;
+  if (app?.colorScheme === 'dark' || app?.colorScheme === 'light') return app.colorScheme;
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+export function applyChrome(scheme = resolveColorScheme()) {
+  const root = document.documentElement;
+  root.dataset.theme = scheme;
+  root.style.colorScheme = scheme;
+  const themeColor = scheme === 'dark' ? '#1C1410' : '#F4EDE1';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor);
+
+  const app = telegramApp();
+  if (!app) return scheme;
   app.ready?.();
   app.expand?.();
-  app.setHeaderColor?.('#5D3A24');
-  app.setBackgroundColor?.('#FAF6F2');
+  app.setHeaderColor?.(scheme === 'dark' ? '#241910' : '#EFE6D6');
+  app.setBackgroundColor?.(themeColor);
+  return scheme;
+}
+
+export function bootTelegramChrome() {
+  applyChrome();
+  const app = telegramApp();
+  app?.onEvent?.('themeChanged', () => applyChrome());
+  window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+    if (!telegramApp()?.colorScheme) applyChrome();
+  });
 }

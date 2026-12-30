@@ -24,7 +24,7 @@ export function restrictedBlocks(user) {
 export function startBlocks(user) {
   const name = displayName(user);
   return [
-    heading([richEmoji('pencil'), ' Telegram Formatting'], 1),
+    heading([richEmoji('pencil'), ' Quill'], 1),
     paragraph([
       richEmoji('news'),
       ` Hi ${name}. Compose rich channel posts with headings, tables, spoilers, quotes, and AdaptivePixelEmoji.`,
