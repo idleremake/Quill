@@ -1,16 +1,16 @@
-import { tasks } from 'sdk';
+import { tasks, api } from 'sdk';
 import { sendRich } from './telegram.js';
 import { isSudo } from './config.js';
-import { parseUserId, nowSeconds, displayName } from './util.js';
+import { parseUserId, nowSeconds, displayName, parseCommand } from './util.js';
 import {
   upsertUser, getUserByTgId, setApproved, setRestricted, listApproved, listRestricted,
   collectStats, insertBroadcast, userIsRestricted,
 } from './store.js';
 import {
   startBlocks, helpBlocks, statsBlocks, premiumBlocks, restrictedBlocks,
-  ownerNotice, invoiceBlocks,
+  ownerNotice, invoiceBlocks, needWebAppBlocks,
 } from './screens.js';
-import { createPremiumInvoiceForUser } from './payments.js';
+import { createPremiumInvoiceForUser, handleSuccessfulPayment } from './payments.js';
 import { richEmoji } from './emoji.js';
 import { heading, paragraph, buttons, callbackButton } from './rich.js';
 
@@ -179,12 +179,11 @@ export async function dispatchMessage(message) {
   const user = await ensureUser(message.from);
 
   if (message.successful_payment) {
-    const { handleSuccessfulPayment } = await import('./payments.js');
     await handleSuccessfulPayment(message);
     return;
   }
 
-  const parsed = (await import('./util.js')).parseCommand(message.text);
+  const parsed = parseCommand(message.text);
   if (!parsed) return;
 
   if (await guardRestricted(message.chat.id, user)) {
@@ -220,7 +219,6 @@ export async function dispatchCallback(query) {
   const chatId = query.message?.chat?.id ?? from.id;
   const data = query.data || '';
 
-  const { api } = await import('sdk');
   await api.answerCallbackQuery({ callback_query_id: query.id }).catch(() => null);
 
   if (userIsRestricted(user)) {
@@ -233,7 +231,6 @@ export async function dispatchCallback(query) {
   if (data === 'premium') return reply(chatId, premiumBlocks(user));
   if (data === 'premium_buy') return cmdPremiumBuy(chatId, user);
   if (data === 'need_webapp') {
-    const { needWebAppBlocks } = await import('./screens.js');
     return reply(chatId, needWebAppBlocks());
   }
 }
