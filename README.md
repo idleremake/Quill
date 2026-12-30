@@ -1,3 +1,5 @@
+﻿<p align="center"><img src="assets/quill-logo.png" alt="Quill" width="140"></p>
+
 # Quill
 
 Telegram Serverless (`tgcloud`) bot and Mini App for composing Bot API 10.5 rich channel posts, previewing them, and publishing to channels where the bot is an administrator.
