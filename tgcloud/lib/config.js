@@ -12,7 +12,7 @@ export const OWNER_ID = 6294805935;
 
 export const PREMIUM_PERIOD_SECONDS = 2592000;
 export const DEFAULT_PREMIUM_PRICE_STARS = 100;
-export const DEFAULT_WEBAPP_URL = '';
+export const DEFAULT_WEBAPP_URL = 'https://app8925760218.tgcloud.ai/';
 
 export const SHORT_POST_MAX = 500;
 export const MEDIUM_POST_MAX = 1500;
