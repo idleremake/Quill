@@ -1,8 +1,8 @@
-# telegram-formatting
+# Quill
 
 Telegram Serverless (`tgcloud`) bot and Mini App for composing Bot API 10.5 rich channel posts, previewing them, and publishing to channels where the bot is an administrator.
 
-The Mini App uses a brown-and-white Material 3 Expressive layout. Pay-per-post pricing is **5 / 7 / 10 Telegram Stars** by plain-text length. Approved users, active Premium subscribers, and the owner post for free.
+The Mini App is a warm, bookish writing desk: parchment surfaces, brown ink, a compact editor, and live preview. Templates, channels, and Premium sit behind a quiet menu. Pay-per-post pricing is **5 / 7 / 10 Telegram Stars** by plain-text length. Approved users, active Premium subscribers, and the owner post for free.
 
 ## What it includes
 

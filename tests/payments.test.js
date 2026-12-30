@@ -6,8 +6,10 @@ import {
   ctxFor, sampleBlocks, longText, callsOf,
 } from './helpers.js';
 import { EndpointError } from './mock-sdk.js';
-import { getUserByTgId, setApproved, collectStats } from '../tgcloud/lib/store.js';
-import { paragraph } from '../tgcloud/lib/rich.js';
+import { getUserByTgId, setApproved, collectStats, getDraft } from '../tgcloud/lib/store.js';
+import { paragraph, buttons, urlButton } from '../tgcloud/lib/rich.js';
+import { faults } from './mock-sdk.js';
+import saveDraftEndpoint from '../tgcloud/endpoints/saveDraft.js';
 
 describe('Stars payments and publishing', () => {
   beforeEach(async () => {
@@ -66,6 +68,41 @@ describe('Stars payments and publishing', () => {
     }, ctxFor(USER));
     assert.equal(published.ok, true);
     assert.match(published.link, /t\.me\/demochannel\//);
+  });
+
+  it('does not duplicate Read more buttons on preview, publish, fallback, or drafts', async () => {
+    await setApproved(USER.id, true);
+    const blocks = [
+      paragraph('Channel update'),
+      buttons([urlButton('Read more', 'https://telegram.org', { style: 'primary' })]),
+    ];
+
+    const preview = await previewEndpoint({ blocks }, ctxFor(USER));
+    assert.equal(preview.ok, true);
+    const previewSend = callsOf('sendRichMessage').filter((c) => c.params.chat_id === USER.id).at(-1);
+    assert.equal(previewSend.params.reply_markup, undefined);
+    assert.match(JSON.stringify(previewSend.params.rich_message), /Read more/);
+
+    const draft = await getDraft(USER.id);
+    assert.equal(draft.blocks.filter((block) => block.type === 'buttons').length, 1);
+    assert.equal(draft.blocks.find((block) => block.type === 'buttons').buttons.length, 1);
+
+    const saved = await saveDraftEndpoint({ blocks }, ctxFor(USER));
+    assert.equal(saved.ok, true);
+    const stored = await getDraft(USER.id);
+    assert.equal(stored.blocks.filter((block) => block.type === 'buttons').length, 1);
+
+    const published = await publishPost({ channelChatId: CHANNEL_ID, blocks }, ctxFor(USER));
+    assert.equal(published.ok, true);
+    const channelSend = callsOf('sendRichMessage').filter((c) => c.params.chat_id === CHANNEL_ID).at(-1);
+    assert.equal(channelSend.params.reply_markup, undefined);
+    assert.match(JSON.stringify(channelSend.params.rich_message), /Read more/);
+
+    faults.rich = true;
+    await previewEndpoint({ blocks }, ctxFor(USER));
+    const fallback = callsOf('sendMessage').filter((c) => c.params.chat_id === USER.id).at(-1);
+    assert.equal(fallback.params.reply_markup.inline_keyboard[0][0].text, 'Read more');
+    assert.equal(fallback.params.text.includes('Read more'), false);
   });
 
   it('requires payment on publishPost for standard users', async () => {

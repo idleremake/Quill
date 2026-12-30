@@ -256,13 +256,118 @@ function tableToHtml(block) {
     .join('\n');
 }
 
-export function extractInlineKeyboard(content) {
+function normalizeUrl(url) {
+  return String(url ?? '').trim().replace(/\/+$/, '').toLowerCase();
+}
+
+function normalizeLabel(label) {
+  return richTextToPlain(label).replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+function addUrl(urls, value) {
+  const url = normalizeUrl(value);
+  if (url) urls.add(url);
+}
+
+function collectUrlsFromPlain(text, urls) {
+  for (const match of String(text ?? '').matchAll(/https?:\/\/[^\s<>"']+/gi)) {
+    addUrl(urls, match[0].replace(/[),.;]+$/, ''));
+  }
+}
+
+function plainHasLabel(plain, label) {
+  if (!label) return false;
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?:$|[^\\p{L}\\p{N}])`, 'u').test(plain);
+}
+
+export function collectInTextLinks(content) {
+  const urls = new Set();
+  const labels = new Set();
+  const plainParts = [];
+
+  const walkText = (node) => {
+    if (node == null) return;
+    if (typeof node === 'string' || typeof node === 'number') {
+      const text = String(node);
+      plainParts.push(text);
+      collectUrlsFromPlain(text, urls);
+      return;
+    }
+    if (Array.isArray(node)) {
+      node.forEach(walkText);
+      return;
+    }
+    if (typeof node !== 'object') return;
+    if (node.type === 'url') {
+      addUrl(urls, node.url);
+      const label = normalizeLabel(node.text);
+      if (label) labels.add(label);
+    }
+    if (node.text != null) walkText(node.text);
+  };
+
+  const walkBlock = (block) => {
+    if (block == null) return;
+    if (typeof block !== 'object') {
+      walkText(block);
+      return;
+    }
+    if (block.type === 'buttons') return;
+    if (block.text != null) walkText(block.text);
+    if (block.credit != null) walkText(block.credit);
+    if (block.caption != null) walkText(block.caption);
+    if (Array.isArray(block.blocks)) block.blocks.forEach(walkBlock);
+    if (Array.isArray(block.cells)) {
+      for (const row of block.cells) {
+        for (const cell of row ?? []) walkText(cell?.text ?? cell);
+      }
+    }
+  };
+
+  if (typeof content === 'string') {
+    plainParts.push(content.replace(/<[^>]+>/g, ' '));
+    collectUrlsFromPlain(content, urls);
+    for (const match of content.matchAll(/<a\s+[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)) {
+      addUrl(urls, match[1]);
+      const label = normalizeLabel(match[2].replace(/<[^>]+>/g, ''));
+      if (label) labels.add(label);
+    }
+  } else {
+    const richMessage = normalizeRich(content);
+    if (richMessage.html) {
+      return collectInTextLinks(richMessage.html);
+    }
+    (richMessage.blocks ?? []).forEach(walkBlock);
+  }
+
+  return {
+    urls,
+    labels,
+    plain: plainParts.join(' ').replace(/\s+/g, ' ').trim().toLowerCase(),
+  };
+}
+
+function buttonAlreadyInText(button, index) {
+  const url = button?.url || button?.web_app?.url;
+  if (url && index.urls.has(normalizeUrl(url))) return true;
+  const label = normalizeLabel(button?.text);
+  if (!label) return false;
+  if (index.labels.has(label)) return true;
+  return plainHasLabel(index.plain, label);
+}
+
+export function extractInlineKeyboard(content, opts = {}) {
   const richMessage = normalizeRich(content);
   const blocks = richMessage.blocks ?? [];
+  const index = opts.againstText != null ? collectInTextLinks(opts.againstText) : null;
   const rows = [];
   for (const block of blocks) {
     if (block?.type !== 'buttons' || !Array.isArray(block.buttons)) continue;
-    rows.push(block.buttons.map(richButtonToInline));
+    const row = block.buttons
+      .filter((button) => !index || !buttonAlreadyInText(button, index))
+      .map(richButtonToInline);
+    if (row.length) rows.push(row);
   }
   return rows.length ? { inline_keyboard: rows } : null;
 }
@@ -279,9 +384,9 @@ function richButtonToInline(button) {
   return inline;
 }
 
-export function withExtractedMarkup(content, extra = {}) {
+export function withExtractedMarkup(content, extra = {}, againstText = content) {
   if (extra.reply_markup) return extra;
-  const markup = extractInlineKeyboard(content);
+  const markup = extractInlineKeyboard(content, { againstText });
   return markup ? { ...extra, reply_markup: markup } : extra;
 }
 

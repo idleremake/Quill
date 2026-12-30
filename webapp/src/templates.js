@@ -28,7 +28,7 @@ export const TEMPLATES = [
       { type: 'paragraph', text: 'We shipped a calmer editor, live channel preview, and Stars checkout.' },
       { type: 'blockquote', text: 'Open the editor, pick a channel, and publish when the preview looks right.', credit: 'Studio' },
       { type: 'buttons', buttons: [{ text: 'Read more', url: 'https://telegram.org', style: 'primary' }] },
-      { type: 'footer', text: 'Posted with Telegram Formatting' },
+      { type: 'footer', text: 'Posted with Quill' },
     ],
   },
   {
